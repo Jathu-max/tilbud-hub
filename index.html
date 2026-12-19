@@ -51,23 +51,33 @@ h2{font:700 clamp(22px,3.5vw,30px)/1.1 "Space Grotesk",sans-serif;margin:26px 0 
 .strip{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
 .strip .o{flex:0 0 200px;scroll-snap-align:start}
 .badge{align-self:flex-start;background:#ffd400;color:#0b0f1c;font:700 14px Inter,sans-serif;padding:2px 8px;border-radius:6px}
+.sw{position:relative;flex:1 1 220px;display:flex}
+.sw input{flex:1}
+#sug{position:absolute;top:100%;left:0;right:0;z-index:5;margin:4px 0 0;padding:6px 0;list-style:none;background:#fff;color:#0b0f1c;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#sug li{padding:10px 14px;cursor:pointer;min-height:44px;display:flex;align-items:center}
+#sug li[aria-selected=true],#sug li:hover{background:#eef2ff}
+#sug b{font-weight:400}#sug li span{font-weight:600}
+mark{background:#ffd400;color:#0b0f1c;border-radius:2px;padding:0 1px}
+#note{margin:0 0 12px;font-size:15px}#note b{font-weight:700}
 .msg{grid-column:1/-1;padding:40px 0;text-align:center;color:var(--muted)}
 </style>
 </head>
 <body>
 <header><div>
 <div class="top"><h1 data-t="title">Tilbud i dag</h1><button type="button" id="lang" aria-label="Language / sprog">EN</button></div>
-<form id="f"><input id="q" type="search" placeholder="Søg fx kaffe, smør, kylling" aria-label="Søg tilbud" autocomplete="off"><button data-t="go">Søg</button></form>
+<form id="f"><div class="sw"><input id="q" type="search" placeholder="Søg fx kaffe, smør, kylling" aria-label="Søg tilbud" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="sug" aria-expanded="false"><ul id="sug" role="listbox" hidden></ul></div><button data-t="go">Søg</button></form>
 <div class="chips" id="stores" aria-label="Butikker"></div>
 </div></header>
 <main>
 <p id="stale" class="stale" hidden></p>
 <section id="home" hidden></section>
 <h2 id="allh" data-t="all" hidden>Alle tilbud</h2>
+<p id="note" hidden></p>
 <div class="bar"><span id="count">Henter…</span>
-<label><span data-t="sort">Sortér</span> <select id="sort"><option value="unit" data-t="unit">Pris pr. kg/l</option><option value="price" data-t="price">Pris</option><option value="save" data-t="save">Største rabat</option><option value="end" data-t="end">Slutter snart</option></select></label></div>
+<label><span data-t="sort">Sortér</span> <select id="sort"><option value="rel" data-t="rel">Bedste match</option><option value="unit" data-t="unit">Pris pr. kg/l</option><option value="price" data-t="price">Pris</option><option value="save" data-t="save">Største rabat</option><option value="end" data-t="end">Slutter snart</option></select></label></div>
 <div id="list"></div>
 </main>
+<script src="search.js"></script>
 <script>
 {
 // offers.js is rebuilt every 6h by fetch_offers.py (GitHub Actions), from the Tjek/eTilbudsavis feed.
@@ -75,21 +85,14 @@ const STORES=['Netto','føtex','Bilka','REMA 1000','Lidl','365discount','SuperBr
 const STEP=120;
 // UI text only; offer names/descriptions come from the stores in Danish.
 const T={
- da:{title:'Tilbud i dag',go:'Søg',ph:'Søg fx kaffe, smør, kylling',sort:'Sortér',unit:'Pris pr. kg/l',price:'Pris',save:'Største rabat',end:'Slutter snart',offers:'tilbud',stale:h=>`Bemærk: tilbuddene blev sidst opdateret for ${h} timer siden og kan være forældede.`,upd:'opdateret',more:'Vis flere',left:'tilbage',none:'Ingen tilbud fundet.',err:'Kunne ikke hente tilbud',loc:'da-DK',switch:'EN',yours:'Dine varer – billigst lige nu',staples:'Populære basisvarer – billigst lige nu',hint:'Søg efter de varer du køber – siden husker dem og viser de bedste tilbud her.',disc:'Største rabatter på mad og drikke',all:'Alle tilbud',seeall:'Se alle',forget:'Glem',off:'rabat'},
- en:{title:'Offers today',go:'Search',ph:'Search e.g. coffee, butter, chicken',sort:'Sort',unit:'Price per kg/l',price:'Price',save:'Biggest discount',end:'Ending soon',offers:'offers',stale:h=>`Note: offers were last updated ${h} hours ago and may be out of date.`,upd:'updated',more:'Show more',left:'left',none:'No offers found.',err:'Could not load offers',loc:'en-GB',switch:'DA',yours:'Your items – cheapest right now',staples:'Popular staples – cheapest right now',hint:'Search for what you buy – the page remembers it and shows the best deals here.',disc:'Biggest discounts on food & drink',all:'All offers',seeall:'See all',forget:'Forget',off:'off'}};
+ da:{title:'Tilbud i dag',go:'Søg',ph:'Søg fx kaffe, smør, kylling',sort:'Sortér',unit:'Pris pr. kg/l',price:'Pris',save:'Største rabat',end:'Slutter snart',offers:'tilbud',stale:h=>`Bemærk: tilbuddene blev sidst opdateret for ${h} timer siden og kan være forældede.`,upd:'opdateret',more:'Vis flere',left:'tilbage',none:'Ingen tilbud fundet.',err:'Kunne ikke hente tilbud',loc:'da-DK',switch:'EN',rel:'Bedste match',fixed:x=>`Viser resultater for <b>${x}</b>`,partial:'Ingen tilbud matcher alle ordene – viser de nærmeste.',yours:'Dine varer – billigst lige nu',staples:'Populære basisvarer – billigst lige nu',hint:'Søg efter de varer du køber – siden husker dem og viser de bedste tilbud her.',disc:'Største rabatter på mad og drikke',all:'Alle tilbud',seeall:'Se alle',forget:'Glem',off:'rabat'},
+ en:{title:'Offers today',go:'Search',ph:'Search e.g. coffee, butter, chicken',sort:'Sort',unit:'Price per kg/l',price:'Price',save:'Biggest discount',end:'Ending soon',offers:'offers',stale:h=>`Note: offers were last updated ${h} hours ago and may be out of date.`,upd:'updated',more:'Show more',left:'left',none:'No offers found.',err:'Could not load offers',loc:'en-GB',switch:'DA',rel:'Best match',fixed:x=>`Showing results for <b>${x}</b>`,partial:'No offers match every word – showing the closest.',yours:'Your items – cheapest right now',staples:'Popular staples – cheapest right now',hint:'Search for what you buy – the page remembers it and shows the best deals here.',disc:'Biggest discounts on food & drink',all:'All offers',seeall:'See all',forget:'Forget',off:'off'}};
 const STAPLES={da:['mælk','smør','æg','kaffe','brød','chokolade','cola','øl'],en:['milk','butter','eggs','coffee','bread','chocolate','cola','beer']};
-// Search aliases (English and short Danish words) → Danish terms; '|' separates alternatives.
-const ALIAS={butter:'=smør|smørbar|lurpak',coffee:'kaffe',milk:'mælk',chicken:'kylling',egg:'æg|skrabeæg|frilandsæg',eggs:'æg|skrabeæg|frilandsæg',cheese:'ost|skiveost|flødeost|hytteost|smøreost|mozzarella|cheddar|parmesan|brie|feta',bread:'brød',toast:'toast|toastbrød|sandwichbrød',rolls:'boller|rundstykker|flutes',beer:'øl|pilsner|julebryg|specialøl|fadøl',wine:'vin|rødvin|hvidvin|rosévin|mousserende|prosecco|cava',red:'rød',white:'hvid',champagne:'champagne|crémant',spirits:'spiritus|vodka|whisky|gin|rom|snaps|likør',liquor:'spiritus|likør|snaps',cider:'cider|somersby',water:'=vand|danskvand|kildevand|mineralvand',juice:'juice|saft',soda:'sodavand',cola:'cola',pork:'svin|flæsk|nakke|mørbrad',beef:'okse',minced:'hakket',mince:'hakket',fish:'fisk|torsk|rødspætte',salmon:'laks',tuna:'tun',shrimp:'rejer',prawns:'rejer',rice:'ris|jasminris|basmatiris|risotto',sugar:'sukker',flour:'mel|hvedemel|rugmel|speltmel',fruit:'frugt',vegetables:'grønt|grøntsager|grønsager',veg:'grønt|grøntsager|grønsager',potatoes:'kartofler',potato:'kartof',apple:'æble',apples:'æble',banana:'banan',bananas:'banan',orange:'appelsin',oranges:'appelsin',pear:'pære',pears:'pære',lemon:'citron',grapes:'vindruer',strawberries:'jordbær',berries:'bær',carrots:'gulerød|gulerod',carrot:'gulerød|gulerod',cucumber:'agurk',lettuce:'icebergsalat|hjertesalat|salathoved|romaine|rucola|babyspinat|salatmix',salad:'salat',tomato:'tomat',tomatoes:'tomat',onion:'løg|rødløg|hvidløg|forårsløg|skalotteløg',onions:'løg|rødløg|hvidløg|forårsløg|skalotteløg',garlic:'hvidløg',peppers:'peberfrugt',pepper:'peber',mushrooms:'champignon|svampe',cream:'fløde',sour:'creme fraiche|cremefraiche',ham:'skinke',sausage:'pølse',sausages:'pølse',chocolate:'chokolade',sweets:'slik|vingummi',candy:'slik|vingummi',crisps:'chips',biscuits:'kiks|småkager|cookies',cookies:'kiks|småkager|cookies',cake:'=kage|=kager|lagkage|småkage|kagemix|brownie|muffin',tea:'te|the',oil:'olie',pasta:'pasta|spaghetti',frozen:'frost',ketchup:'ketchup',mustard:'sennep',mayonnaise:'mayonnaise|mayo',mayo:'mayonnaise|mayo',sauce:'sauce|sovs',spices:'krydderi',toilet:'toilet',paper:'papir',detergent:'vaskemiddel',nappies:'bleer',diapers:'bleer',toothpaste:'tandpasta|colgate|zendium|sensodyne',duck:'andebryst|andesteg|andelår|hel and',lamb:'lamme',oats:'havre',cereal:'morgenmad|müsli|cornflakes',
- vin:'vin|rødvin|hvidvin|rosévin',øl:'øl|pilsner|julebryg|specialøl|fadøl',ost:'ost|skiveost|flødeost|hytteost|smøreost',ris:'ris|jasminris|basmatiris',æg:'æg|skrabeæg|frilandsæg',mel:'mel|hvedemel|rugmel|speltmel',løg:'løg|rødløg|hvidløg|forårsløg|skalotteløg',te:'te|the'};
-// Words of 3 letters or fewer, and aliases marked '=', must be a whole word: 'ris' must not hit 'pris', 'kage' not 'Skagen'.
-const L='[^a-z0-9æøåéü]',rx={},has=(t,a)=>{if(a.length>3&&a[0]!=='=')return t.includes(a);a=a.replace(/^=/,'');return (rx[a]??=new RegExp('(^|'+L+')'+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|'+L+')')).test(t)};
-// A word with an alias matches only as a whole word or via its aliases, so 'butter' skips 'Butterfly' and 'Butterdej'.
-const hit=(t,w)=>ALIAS[w]?has(t,'='+w)||ALIAS[w].split('|').some(a=>a&&has(t,a)):has(t,w);
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 let lang=store.get('tilbud-lang',/^da/i.test(navigator.language)?'da':'en'),off=new Set(store.get('tilbud-off',[])),rows=[],shown=STEP,updated='';
-$('sort').value=store.get('tilbud-sort','unit');
+$('sort').value=store.get('tilbud-sort','rel');
 
 const drawChips=()=>$('stores').innerHTML=STORES.map(n=>`<button type="button" data-n="${esc(n)}" aria-pressed="${!off.has(n)}">${esc(n)}</button>`).join('');
 const t=k=>T[lang][k];
@@ -101,10 +104,12 @@ const norm=s=>s.toLocaleLowerCase('da-DK');
 let mem=store.get('tilbud-mem',{}),lastRec='',recT;
 const remember=q=>{q=norm(q.trim());if(q.length<2||q===lastRec)return;lastRec=q;const m=mem[q]||{n:0};mem[q]={n:m.n+1,last:Date.now()};store.set('tilbud-mem',mem)};
 const topItems=()=>Object.entries(mem).sort((a,b)=>b[1].n-a[1].n||b[1].last-a[1].last).map(e=>e[0]).slice(0,8);
-const matches=q=>{const ws=norm(q).split(/\s+/).filter(Boolean);return rows.filter(o=>!off.has(o.s)&&ws.every(w=>hit(o.t,w)))};
-const card=(o,badge)=>`<article class="o">
+const shown_=()=>rows.filter(o=>!off.has(o.s));
+const find=q=>Search.run(q,shown_());
+const matches=q=>{const r=find(q);return r.partial?[]:r.list};
+const card=(o,badge,marks)=>`<article class="o">
 ${o.img?`<img src="${esc(o.img)}" alt="" loading="lazy">`:''}${badge?`<span class="badge">${badge}</span>`:''}
-<span class="st">${esc(o.s)}</span><h3>${esc(o.h)}</h3><p class="d">${esc(o.d)}</p>
+<span class="st">${esc(o.s)}</span><h3>${marks?Search.highlight(o.h,marks):esc(o.h)}</h3><p class="d">${esc(o.d)}</p>
 <div class="p">${kr(o.p)} kr${o.pp?`<s>${kr(o.pp)} kr</s>`:''}</div>
 ${o.u!=null?`<span class="u">${kr(o.u)} kr/${esc(o.uu)}</span>`:''}
 <span class="t">${esc(day(o.from))} – ${esc(day(o.till))}</span></article>`;
@@ -113,21 +118,22 @@ function renderHome(){
   // Rank by price per kg or per l, using the item's main unit only (ground coffee per kg must not lose to iced coffee per l); the rest follow by price.
   const best=q=>{const m=matches(q).filter(live),c={};m.forEach(o=>o.u!=null&&(c[o.uu]=(c[o.uu]||0)+1));const main=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];
     // offers naming the item in their title come before ones that only mention it in the description (Cruesli 'med chokolade')
-    const ws=norm(q).split(/\s+/),r=o=>(ws.every(w=>hit(o.th,w))?0:1e6)+(o.uu===main&&o.u!=null?o.u:1e5);return m.sort((a,b)=>r(a)-r(b)||a.p-b.p)};
+    const r=o=>(o._title?0:1e6)+(o.uu===main&&o.u!=null?o.u:1e5);return m.sort((a,b)=>r(a)-r(b)||a.p-b.p)};
   const pct=o=>(o.pp-o.p)/o.pp;
   const disc=rows.filter(o=>!off.has(o.s)&&live(o)&&o.u!=null&&o.pp>o.p).sort((a,b)=>pct(b)-pct(a)).slice(0,12);
   $('home').innerHTML=`<h2>${t(mine.length?'yours':'staples')}</h2>${mine.length?'':`<p>${t('hint')}</p>`}`+items.map(q=>{const b=best(q);return `<div class="row"><div class="rh"><h3>${esc(q)}</h3><span>${b.length} ${t('offers')}</span><button type="button" data-q="${esc(q)}">${t('seeall')}</button>${mine.includes(q)?`<button type="button" data-del="${esc(q)}" aria-label="${t('forget')} ${esc(q)}">${t('forget')}</button>`:''}</div>${b.length?`<div class="strip">${b.slice(0,6).map(o=>card(o)).join('')}</div>`:`<p class="d">${t('none')}</p>`}</div>`}).join('')+
   (disc.length?`<h2>${t('disc')}</h2><div class="strip">${disc.map(o=>card(o,`-${Math.round(pct(o)*100)}% ${t('off')}`)).join('')}</div>`:'');
 }
 function render(){
-  const k=$('sort').value,words=norm($('q').value.trim()).split(/\s+/).filter(Boolean);
+  const q=$('q').value.trim(),words=q?[q]:[],res=find(q),k=$('sort').value==='rel'&&!q?'unit':$('sort').value;
   const by={unit:o=>o.u??1e9,price:o=>o.p,save:o=>-((o.pp||o.p)-o.p),end:o=>+new Date(o.till)};
-  const list=matches(words.join(' ')).sort((a,b)=>by[k](a)-by[k](b));
+  const list=k==='rel'?res.list:res.list.sort((a,b)=>by[k](a)-by[k](b));
+  $('note').hidden=!(res.fixed||res.partial);$('note').innerHTML=res.fixed?T[lang].fixed(esc(res.fixed))+(res.partial?' · '+t('partial'):''):res.partial?t('partial'):'';
   $('home').hidden=$('allh').hidden=!!words.length;if(!words.length)renderHome();
   const age=updated?(Date.now()-new Date(updated))/36e5|0:0; // data is refreshed every 6h, so >26h means updates have stopped
   $('stale').hidden=age<=26;$('stale').textContent=age>26?T[lang].stale(age):'';
   $('count').textContent=`${list.length} ${t('offers')} · ${t('upd')} ${updated?new Date(updated).toLocaleString(t('loc'),{weekday:'short',hour:'2-digit',minute:'2-digit'}):''}`;
-  $('list').innerHTML=list.length?list.slice(0,shown).map(o=>card(o)).join('')+(list.length>shown?`<button type="button" class="more" id="more">${t('more')} (${list.length-shown} ${t('left')})</button>`:''):`<p class="msg">${t('none')}</p>`;
+  $('list').innerHTML=list.length?list.slice(0,shown).map(o=>card(o,'',q&&res.marks)).join('')+(list.length>shown?`<button type="button" class="more" id="more">${t('more')} (${list.length-shown} ${t('left')})</button>`:''):`<p class="msg">${t('none')}</p>`;
 }
 
 function load(){
@@ -136,7 +142,8 @@ function load(){
   s.onload=()=>{try{
     const j=window.OFFERS,now=Date.now();
     updated=j.updated;
-    rows=j.offers.filter(o=>new Date(o.till)>now).map(o=>(o.t=norm(o.h+' '+o.d),o.th=norm(o.h),o));
+    rows=j.offers.filter(o=>new Date(o.till)>now);
+    Search.index(rows);
     render();
   }catch(e){$('count').textContent=t('err')+' ('+e.message+')'}};
   s.onerror=()=>$('count').textContent=t('err');
@@ -144,12 +151,27 @@ function load(){
 }
 
 const again=()=>{shown=STEP;render()};
-const search=q=>{if(q.trim()&&matches(q).length)remember(q)};
-$('f').addEventListener('submit',e=>{e.preventDefault();$('q').blur();clearTimeout(recT);search($('q').value);again()});
+const search=q=>{if(q.trim()&&!find(q).partial&&find(q).list.length)remember(q)};
+$('f').addEventListener('submit',e=>{e.preventDefault();hideSug();$('q').blur();clearTimeout(recT);search($('q').value);again()});
+// Suggestions under the search box (arrow keys, Enter, click), like a search engine's autocomplete.
+let sug=[],act=-1;
+const hideSug=()=>{$('sug').hidden=true;$('q').setAttribute('aria-expanded','false');act=-1};
+const drawSug=()=>{const v=$('q').value;sug=v.trim()?Search.suggest(v,topItems()):[];act=-1;
+  if(!sug.length)return hideSug();
+  $('sug').innerHTML=sug.map((x,i)=>`<li role="option" id="s${i}" data-i="${i}" aria-selected="false">${x.toLowerCase().startsWith(v.toLowerCase())?`<b>${esc(x.slice(0,v.length))}</b><span>${esc(x.slice(v.length))}</span>`:esc(x)}</li>`).join('');
+  $('sug').hidden=false;$('q').setAttribute('aria-expanded','true')};
+const pick=x=>{$('q').value=x;hideSug();clearTimeout(recT);search(x);again()};
+$('q').addEventListener('keydown',e=>{if($('sug').hidden)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();act=e.key==='ArrowDown'?(act+1>=sug.length?-1:act+1):(act<0?sug.length-1:act-1); // -1 = back to the typed text
+    [...$('sug').children].forEach((li,i)=>li.setAttribute('aria-selected',i===act));$('q').setAttribute('aria-activedescendant',act<0?'':'s'+act)}
+  else if(e.key==='Enter'&&act>=0){e.preventDefault();pick(sug[act])}
+  else if(e.key==='Escape')hideSug()});
+$('sug').addEventListener('mousedown',e=>{const li=e.target.closest('li');if(li){e.preventDefault();pick(sug[+li.dataset.i])}});
+$('q').addEventListener('blur',()=>setTimeout(hideSug,100));
 // count a search once the person stops typing, so 'b','bu','but' aren't remembered
-$('q').addEventListener('input',()=>{clearTimeout(recT);recT=setTimeout(()=>search($('q').value),1500);again()});
+$('q').addEventListener('input',()=>{clearTimeout(recT);recT=setTimeout(()=>search($('q').value),1500);drawSug();again()});
 $('home').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.q){$('q').value=b.dataset.q;search(b.dataset.q);again();scrollTo(0,0)}
+  if(b.dataset.q){pick(b.dataset.q);scrollTo(0,0)}
   if(b.dataset.del){delete mem[b.dataset.del];store.set('tilbud-mem',mem);lastRec='';render()}});
 $('sort').addEventListener('change',()=>{store.set('tilbud-sort',$('sort').value);again()});
 $('stores').addEventListener('click',e=>{const n=e.target.dataset?.n;if(!n)return;off.has(n)?off.delete(n):off.add(n);store.set('tilbud-off',[...off]);drawChips();again()});

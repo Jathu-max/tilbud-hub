@@ -28,7 +28,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python fetch_offers.py
-      - run: mkdir site && cp index.html offers.js site/
+      - run: mkdir site && cp index.html search.js offers.js site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
