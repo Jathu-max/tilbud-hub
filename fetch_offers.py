@@ -64,15 +64,15 @@ def main():
     now = datetime.now(timezone.utc)
     offers, counts = [], {}
     for sid, name in STORES.items():
-        n, seen = 0, set()  # seen: offer ids and (heading, description, price), since chains like ABC Lavpris repeat one offer per local store
+        n, seen = 0, set()  # seen: offer ids and (heading, price, price per kg): chains repeat one offer per local store or catalog
         # The API refuses offset >= 1000, so page per catalog (each is well under that).
         for cat in get(f"{API.replace('offers', 'catalogs')}?dealer_ids={sid}&limit=100"):
             for offset in range(0, 1000, PAGE):
                 batch = get(f"{API}?catalog_ids={cat['id']}&limit={PAGE}&offset={offset}")
                 for o in batch:
                     till = datetime.fromisoformat(o["run_till"].replace("+0000", "+00:00"))
-                    key = (o.get("heading"), o.get("description"), (o.get("pricing") or {}).get("price"))
-                    if o["id"] not in seen and key not in seen and till > now and key[2] is not None:
+                    key = ((o.get("heading") or "").strip().lower(), (o.get("pricing") or {}).get("price"), unit_price(o) if (o.get("pricing") or {}).get("price") is not None else None)
+                    if o["id"] not in seen and key not in seen and till > now and key[1] is not None:
                         seen.update((o["id"], key))
                         offers.append(slim(o, name))
                         n += 1
