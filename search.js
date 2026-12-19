@@ -9,6 +9,7 @@ const fold=s=>String(s).toLowerCase().replace(/ø/g,'o').replace(/æ/g,'ae').rep
 const FA={};for(const k in ALIAS)FA[fold(k)]=ALIAS[k].split('|').map(a=>({v:fold(a),whole:a[0]==='='||fold(a).length<=3}));
 // Danish keys keep full weight on their own spelling; English keys lose to Danish names ('butter' → smør over 'Butter Cookies').
 const DA_KEYS=new Set(['vin','ol','ost','ris','aeg','mel','log','te']);
+const english=w=>FA[w]&&!DA_KEYS.has(w)&&!FA[w].some(x=>x.v===w); // 'butter' yes; 'ris', 'cola' no
 const ENDINGS=['erne','ene','er','en','et','e','s','r'];
 const stem=w=>{for(const e of ENDINGS)if(w.length-e.length>=4&&w.endsWith(e))return w.slice(0,-e.length);return null};
 
@@ -40,7 +41,7 @@ function vscore(o,v,whole){
   return 0;
 }
 function variants(w){
-  const a=FA[w],out=[{v:w,k:a&&!DA_KEYS.has(w)&&!a.some(x=>x.v===w)?.5:1,whole:w.length<=3||!!a}];
+  const a=FA[w],out=[{v:w,k:english(w)?.5:1,whole:w.length<=3||!!a}];
   if(a)for(const x of a)out.push({v:x.v,k:.95,whole:x.whole});
   const s=stem(w);if(s&&!a)out.push({v:s,k:.85,whole:false});
   return out;
@@ -78,10 +79,11 @@ function run(q,rows){
 // Suggestions for the last word typed, most common product words first.
 function suggest(q,extra=[]){
   const parts=q.toLowerCase().split(/\s+/),last=fold(parts.pop()||''),head=parts.join(' ');
-  if(last.length<2||FA[last])return[]; // a recognised word like 'butter' needs no completions ('butterfly')
+  if(last.length<2)return[];
   const out=[];const seen=new Set();
   for(const e of extra){const f=fold(e);if(f.startsWith(fold(q))&&f!==fold(q)&&!seen.has(f)){seen.add(f);out.push(e)}}
-  [...vocab].filter(([v])=>v.startsWith(last)&&v!==last).sort((a,b)=>b[1]-a[1]).slice(0,12).forEach(([v])=>{const s=(head?head+' ':'')+(display.get(v)||v);if(!seen.has(fold(s))){seen.add(fold(s));out.push(s)}});
+  // an English word like 'butter' gets no product-word completions ('butterfly'); saved searches above still show
+  if(!english(last))[...vocab].filter(([v])=>v.startsWith(last)&&v!==last).sort((a,b)=>b[1]-a[1]).slice(0,12).forEach(([v])=>{const s=(head?head+' ':'')+(display.get(v)||v);if(!seen.has(fold(s))){seen.add(fold(s));out.push(s)}});
   return out.slice(0,8);
 }
 

@@ -24,7 +24,12 @@ for (const [q, want, fix] of cases) {
   if (!ok) bad++;
   console.log(`${ok ? '  ' : 'XX'} ${q.padEnd(16)} ${String(r.list.length).padStart(4)}${r.fixed ? '  fixed→' + r.fixed : ''}${r.partial ? '  (partial)' : ''}  top: ${top ? top.h.slice(0, 50) + ' (' + top.s + ')' : '-'}`);
 }
-for (const q of ['chok', 'kaf', 'smø', 'lur']) console.log('suggest', q, '→', S.suggest(q).join(', '));
+// [typed, saved searches, suggestion that must be there, suggestion that must not]
+for (const [q, mem, want, not] of [['butter', [], null, 'butterfly'], ['ris', [], 'risalamande'], ['ost', [], 'ostekiks'], ['cola', ['cola zero'], 'cola zero'], ['chok', [], 'chokolade']]) {
+  const got = S.suggest(q, mem), ok = (!want || got.includes(want)) && (!not || !got.includes(not));
+  if (!ok) bad++;
+  console.log(`${ok ? '  ' : 'XX'} suggest ${q.padEnd(8)} → ${got.join(', ')}`);
+}
 console.log('highlight:', S.highlight('Lurpak smør eller smørbar', S.run('butter', rows).marks));
 console.log(bad ? `${bad} FAILED` : 'all passed');
 process.exit(bad ? 1 : 0);
