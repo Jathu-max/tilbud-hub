@@ -78,7 +78,7 @@ function run(q,rows){
 // Suggestions for the last word typed, most common product words first.
 function suggest(q,extra=[]){
   const parts=q.toLowerCase().split(/\s+/),last=fold(parts.pop()||''),head=parts.join(' ');
-  if(last.length<2)return[];
+  if(last.length<2||FA[last])return[]; // a recognised word like 'butter' needs no completions ('butterfly')
   const out=[];const seen=new Set();
   for(const e of extra){const f=fold(e);if(f.startsWith(fold(q))&&f!==fold(q)&&!seen.has(f)){seen.add(f);out.push(e)}}
   [...vocab].filter(([v])=>v.startsWith(last)&&v!==last).sort((a,b)=>b[1]-a[1]).slice(0,12).forEach(([v])=>{const s=(head?head+' ':'')+(display.get(v)||v);if(!seen.has(fold(s))){seen.add(fold(s));out.push(s)}});
