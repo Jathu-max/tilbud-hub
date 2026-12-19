@@ -1,0 +1,99 @@
+"""Fetch every current offer from Danish supermarket chains into offers.js.
+
+Source: Tjek (eTilbudsavis) public API. Run daily by .github/workflows/update.yml.
+Stdlib only, so the GitHub runner needs no installs.
+"""
+import json
+import sys
+import time
+import urllib.request
+from datetime import datetime, timezone
+
+API = "https://squid-api.tjek.com/v2/offers"
+STORES = {
+    "9ba51": "Netto", "bdf5A": "føtex", "93f13": "Bilka", "11deC": "REMA 1000",
+    "71c90": "Lidl", "DWZE1w": "365discount", "0b1e8": "SuperBrugsen", "c1edq": "Kvickly",
+    "d311fg": "Brugsen", "267e1m": "MENY", "88ddE": "SPAR", "65caN": "Løvbjerg",
+    "603dfL": "Min Købmand", "70d42L": "ABC Lavpris",
+}
+PAGE = 100
+
+
+def get(url):
+    for attempt in range(4):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "tilbud-hub/1.0"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.load(r)
+        except Exception as e:  # retry transient network/API errors
+            if attempt == 3:
+                raise
+            print(f"retry {url}: {e}", file=sys.stderr)
+            time.sleep(2 ** attempt * 3)
+
+
+def unit_price(o):
+    """Price per kg or l, or None when the offer has no usable size."""
+    q = o.get("quantity") or {}
+    si = ((q.get("unit") or {}).get("si")) or {}
+    size = (q.get("size") or {}).get("from")
+    pcs = (q.get("pieces") or {}).get("from") or 1
+    if si.get("symbol") not in ("kg", "l") or not size:
+        return None
+    return round(o["pricing"]["price"] / (size * si["factor"] * pcs), 2)
+
+
+def slim(o, store):
+    p = o["pricing"]
+    q = o.get("quantity") or {}
+    return {
+        "s": store,
+        "h": o.get("heading") or "",
+        "d": o.get("description") or "",
+        "p": p.get("price"),
+        "pp": p.get("pre_price"),
+        "u": unit_price(o),
+        "uu": ((q.get("unit") or {}).get("si") or {}).get("symbol"),
+        "img": (o.get("images") or {}).get("thumb"),
+        "from": o.get("run_from"),
+        "till": o.get("run_till"),
+    }
+
+
+def main():
+    now = datetime.now(timezone.utc)
+    offers, counts = [], {}
+    for sid, name in STORES.items():
+        n, seen = 0, set()  # seen: offer ids and (heading, description, price), since chains like ABC Lavpris repeat one offer per local store
+        # The API refuses offset >= 1000, so page per catalog (each is well under that).
+        for cat in get(f"{API.replace('offers', 'catalogs')}?dealer_ids={sid}&limit=100"):
+            for offset in range(0, 1000, PAGE):
+                batch = get(f"{API}?catalog_ids={cat['id']}&limit={PAGE}&offset={offset}")
+                for o in batch:
+                    till = datetime.fromisoformat(o["run_till"].replace("+0000", "+00:00"))
+                    key = (o.get("heading"), o.get("description"), (o.get("pricing") or {}).get("price"))
+                    if o["id"] not in seen and key not in seen and till > now and key[2] is not None:
+                        seen.update((o["id"], key))
+                        offers.append(slim(o, name))
+                        n += 1
+                if len(batch) < PAGE:
+                    break
+        counts[name] = n
+        print(f"{name}: {n}")
+    # A near-empty result means the API broke: fail so yesterday's file stays live.
+    if len(offers) < 200:
+        sys.exit(f"Only {len(offers)} offers fetched, refusing to overwrite offers.js")
+    out = {"updated": now.isoformat(timespec="seconds"), "counts": counts, "offers": offers}
+    # A script (not .json) so the page also works opened straight from disk, where browsers block fetch().
+    with open("offers.js", "w", encoding="utf-8") as f:
+        f.write("window.OFFERS=")
+        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+        f.write(";")
+    print(f"total: {len(offers)}")
+
+
+if __name__ == "__main__":
+    assert unit_price({"pricing": {"price": 5}, "quantity": {"unit": {"si": {"symbol": "kg", "factor": 1}}, "size": {"from": 2}}}) == 2.5
+    assert unit_price({"pricing": {"price": 39}, "quantity": {"unit": {"si": {"symbol": "kg", "factor": 0.001}}, "size": {"from": 400}}}) == 97.5
+    assert unit_price({"pricing": {"price": 10}, "quantity": {}}) is None
+    main()
