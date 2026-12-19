@@ -111,7 +111,7 @@ const card=(o,badge,marks)=>`<article class="o">
 ${o.img?`<img src="${esc(o.img)}" alt="" loading="lazy">`:''}${badge?`<span class="badge">${badge}</span>`:''}
 <span class="st">${esc(o.s)}</span><h3>${marks?Search.highlight(o.h,marks):esc(o.h)}</h3><p class="d">${esc(o.d)}</p>
 <div class="p">${kr(o.p)} kr${o.pp?`<s>${kr(o.pp)} kr</s>`:''}</div>
-${o.u!=null?`<span class="u">${kr(o.u)} kr/${esc(o.uu)}</span>`:''}
+${o.u!=null?`<span class="u">${kr(o.u)}${o.u1!=null?'–'+kr(o.u1):''} kr/${esc(o.uu)}</span>`:''}
 <span class="t">${esc(day(o.from))} – ${esc(day(o.till))}</span></article>`;
 function renderHome(){
   const now=Date.now(),live=o=>new Date(o.from)<=now,mine=topItems(),items=[...new Set([...mine,...STAPLES[lang]])].slice(0,Math.max(8,mine.length));

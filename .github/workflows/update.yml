@@ -8,7 +8,8 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
+  actions: write
   pages: write
   id-token: write
 
@@ -35,11 +36,7 @@ jobs:
           path: site
       - id: deploy
         uses: actions/deploy-pages@v4
-      # GitHub pauses schedules after 60 days without repo activity; a tiny daily commit keeps it alive.
-      - if: github.event_name == 'schedule'
-        run: |
-          date -u +%FT%TZ > last-updated.txt
-          git config user.name "github-actions[bot]"
-          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add last-updated.txt
-          git commit -m "Daily offers refresh" && git push
+      # GitHub pauses schedules after 60 days without repo activity; re-enabling via the API keeps it alive without commits.
+      - run: gh api -X PUT repos/${{ github.repository }}/actions/workflows/update.yml/enable
+        env:
+          GH_TOKEN: ${{ github.token }}

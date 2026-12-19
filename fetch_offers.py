@@ -32,11 +32,11 @@ def get(url):
             time.sleep(2 ** attempt * 3)
 
 
-def unit_price(o):
-    """Price per kg or l, or None when the offer has no usable size."""
+def unit_price(o, end="from"):
+    """Price per kg or l at the smallest ("from") or largest ("to") size, or None when the offer has no usable size."""
     q = o.get("quantity") or {}
     si = ((q.get("unit") or {}).get("si")) or {}
-    size = (q.get("size") or {}).get("from")
+    size = (q.get("size") or {}).get(end) or (q.get("size") or {}).get("from")
     pcs = (q.get("pieces") or {}).get("from") or 1
     if si.get("symbol") not in ("kg", "l") or not size:
         return None
@@ -52,7 +52,8 @@ def slim(o, store):
         "d": o.get("description") or "",
         "p": p.get("price"),
         "pp": p.get("pre_price"),
-        "u": unit_price(o),
+        "u": unit_price(o, "to"),  # best case: "110-196 g" ranks by the big bag
+        "u1": unit_price(o) if unit_price(o) != unit_price(o, "to") else None,  # worst case, shown as a range
         "uu": ((q.get("unit") or {}).get("si") or {}).get("symbol"),
         "img": (o.get("images") or {}).get("thumb"),
         "from": o.get("run_from"),
@@ -96,4 +97,6 @@ if __name__ == "__main__":
     assert unit_price({"pricing": {"price": 5}, "quantity": {"unit": {"si": {"symbol": "kg", "factor": 1}}, "size": {"from": 2}}}) == 2.5
     assert unit_price({"pricing": {"price": 39}, "quantity": {"unit": {"si": {"symbol": "kg", "factor": 0.001}}, "size": {"from": 400}}}) == 97.5
     assert unit_price({"pricing": {"price": 10}, "quantity": {}}) is None
+    chips = {"pricing": {"price": 7}, "quantity": {"unit": {"si": {"symbol": "kg", "factor": 0.001}}, "size": {"from": 110, "to": 196}}}
+    assert (unit_price(chips), unit_price(chips, "to")) == (63.64, 35.71)
     main()
