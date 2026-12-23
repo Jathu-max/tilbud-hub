@@ -9,7 +9,7 @@ import sys
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 API = "https://squid-api.tjek.com/v2/offers"
 CATALOGS = "https://squid-api.tjek.com/v2/catalogs"
@@ -64,6 +64,10 @@ def slim(o, store):
     }
 
 
+def parse(s):
+    return datetime.fromisoformat(s.replace("+0000", "+00:00"))
+
+
 def town(cat):
     """Town of a local-store catalog ("Tarm Uge 52" -> "Tarm"), "" when it is local but unnamed, None when not local."""
     m = re.fullmatch(r"(.*?)\s*Uge \d+", (cat.get("label") or "").strip())
@@ -84,6 +88,17 @@ def catalogs(sid):
     return sorted(cats.values(), key=lambda c: c["run_from"])
 
 
+def merge_periods(offers):
+    """Join the same offer's overlapping or back-to-back periods; one that ends and returns later stays as two."""
+    out = []
+    for o in sorted(offers, key=lambda o: (o["from"], o["till"])):  # API times are all UTC, so they sort as text
+        if out and parse(o["from"]) - parse(out[-1]["till"]) <= timedelta(seconds=1):
+            out[-1]["till"] = max(out[-1]["till"], o["till"])
+        else:
+            out.append(o)
+    return out
+
+
 def fetch_store(sid, name, now):
     kept, ids, towns = {}, set(), {}  # kept: chains repeat one offer per local store or catalog, so key on (heading, price, price per kg)
     # The API refuses offset >= 1000, so page per catalog (each is well under that).
@@ -94,24 +109,32 @@ def fetch_store(sid, name, now):
         for offset in range(0, 1000, PAGE):
             batch = get(f"{API}?catalog_ids={cat['id']}&limit={PAGE}&offset={offset}")
             for o in batch:
-                till = datetime.fromisoformat(o["run_till"].replace("+0000", "+00:00"))
+                till = parse(o["run_till"])
                 price = (o.get("pricing") or {}).get("price")
                 if price is None or till <= now or o["id"] in ids:
                     continue
                 ids.add(o["id"])
                 key = ((o.get("heading") or "").strip().lower(), price, unit_price(o))
-                k = kept.setdefault(key, {"offer": slim(o, name), "week": cat["run_from"], "towns": set(), "everywhere": False})
+                k = kept.setdefault(key, {}).setdefault((o["run_from"], o["run_till"]), {"offer": slim(o, name), "week": cat["run_from"], "towns": set(), "everywhere": False})
                 if place is None:
                     k["everywhere"] = True
                 elif k["week"] == cat["run_from"]:
                     k["towns"].add(place)
             if len(batch) < PAGE:
                 break
-    for k in kept.values():
-        # Only set when some local stores lack the offer; [] means local, but the store is unnamed.
-        if not k["everywhere"] and k["towns"] != towns.get(k["week"]):
-            k["offer"]["a"] = sorted(k["towns"] - {""})
-    return [k["offer"] for k in kept.values()]
+    out = []
+    for periods in kept.values():
+        chain = merge_periods([k["offer"] for k in periods.values() if k["everywhere"]])
+        out += chain
+        for k in periods.values():
+            o = k["offer"]
+            # Towns can run the same offer on different days, so local periods stay separate.
+            if k["everywhere"] or any(c["from"] <= o["from"] and o["till"] <= c["till"] for c in chain):
+                continue
+            if k["towns"] != towns.get(k["week"]):  # only when some local stores lack it; [] means the store is unnamed
+                o["a"] = sorted(k["towns"] - {""})
+            out.append(o)
+    return out
 
 
 def main():
@@ -145,4 +168,6 @@ if __name__ == "__main__":
     assert (unit_price(chips), unit_price(chips, "to")) == (63.64, 35.71)
     assert town({"label": "Viborg, Overlund Uge 52", "all_stores": False}) == "Viborg, Overlund"
     assert town({"label": "Uge 52", "all_stores": False}) == "" and town({"label": "Uge 52", "all_stores": True}) is None
+    spans = [("2026-12-18T23:00:00+0000", "2026-12-23T22:59:59+0000"), ("2026-12-23T23:00:00+0000", "2026-12-24T22:59:59+0000"), ("2026-12-26T23:00:00+0000", "2026-12-31T22:59:59+0000")]
+    assert [(o["from"][:10], o["till"][:10]) for o in merge_periods([{"from": a, "till": b} for a, b in spans])] == [("2026-12-18", "2026-12-24"), ("2026-12-26", "2026-12-31")]
     main()
