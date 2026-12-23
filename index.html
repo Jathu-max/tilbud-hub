@@ -98,7 +98,9 @@ $('sort').value=store.get('tilbud-sort','rel');
 const drawChips=()=>$('stores').innerHTML=STORES.map(n=>`<button type="button" data-n="${esc(n)}" aria-pressed="${!off.has(n)}">${esc(n)}</button>`).join('');
 const t=k=>T[lang][k];
 const kr=n=>Number(n).toLocaleString('da-DK',{maximumFractionDigits:2});
-const day=s=>new Date(s).toLocaleDateString(t('loc'),{weekday:'short',day:'numeric',month:'short'});
+// Offers run on Danish time, so show Danish dates wherever the device is; add the year when it is not this year.
+const TZ='Europe/Copenhagen',year=d=>new Date(d).toLocaleDateString('en',{timeZone:TZ,year:'numeric'});
+const day=(s,o={weekday:'short'})=>new Date(s).toLocaleDateString(t('loc'),{timeZone:TZ,day:'numeric',month:'short',...o,...(year(s)!==year(Date.now())&&{year:'numeric'})});
 // Local-store offers: name up to 3 towns, the rest as a count (full list in the tooltip).
 const where=a=>a.length?`${t('only')} ${a.slice(0,3).join(' · ')}${a.length>3?' +'+(a.length-3):''}`:t('some');
 const norm=s=>s.toLocaleLowerCase('da-DK');
@@ -107,12 +109,12 @@ const norm=s=>s.toLocaleLowerCase('da-DK');
 let mem=store.get('tilbud-mem',{}),lastRec='',recT;
 const remember=q=>{q=norm(q.trim());if(q.length<2||q===lastRec)return;lastRec=q;const m=mem[q]||{n:0};mem[q]={n:m.n+1,last:Date.now()};store.set('tilbud-mem',mem)};
 const topItems=()=>Object.entries(mem).sort((a,b)=>b[1].n-a[1].n||b[1].last-a[1].last).map(e=>e[0]).slice(0,8);
-const shown_=()=>rows.filter(o=>!off.has(o.s));
+const shown_=()=>rows.filter(o=>!off.has(o.s)&&new Date(o.till)>Date.now());
 const find=q=>Search.run(q,shown_());
 const matches=q=>{const r=find(q);return r.partial?[]:r.list};
 const card=(o,badge,marks)=>`<article class="o">
 ${o.img?`<img src="${esc(o.img)}" alt="" loading="lazy">`:''}${badge?`<span class="badge">${badge}</span>`:''}
-${new Date(o.from)>Date.now()?`<span class="soon">${t('starts')} ${esc(new Date(o.from).toLocaleDateString(t('loc'),{day:'numeric',month:'short'}))}</span>`:''}
+${new Date(o.from)>Date.now()?`<span class="soon">${t('starts')} ${esc(day(o.from,{}))}</span>`:''}
 <span class="st">${esc(o.s)}</span><h3>${marks?Search.highlight(o.h,marks):esc(o.h)}</h3><p class="d">${esc(o.d)}</p>
 ${o.a?`<span class="t" title="${esc(o.a.join(' · '))}">${esc(where(o.a))}</span>`:''}
 <div class="p">${kr(o.p)} kr${o.pp?`<s>${kr(o.pp)} kr</s>`:''}</div>
@@ -137,7 +139,7 @@ function render(){
   $('home').hidden=$('allh').hidden=!!words.length;if(!words.length)renderHome();
   const age=updated?(Date.now()-new Date(updated))/36e5|0:0; // data is refreshed every 6h, so >26h means updates have stopped
   $('stale').hidden=age<=26;$('stale').textContent=age>26?T[lang].stale(age):'';
-  $('count').textContent=`${list.length} ${t('offers')} · ${t('upd')} ${updated?new Date(updated).toLocaleString(t('loc'),{weekday:'short',hour:'2-digit',minute:'2-digit'}):''}`;
+  $('count').textContent=`${list.length} ${t('offers')} · ${t('upd')} ${updated?new Date(updated).toLocaleString(t('loc'),{timeZone:TZ,weekday:'short',hour:'2-digit',minute:'2-digit'}):''}`;
   $('list').innerHTML=list.length?list.slice(0,shown).map(o=>card(o,'',q&&res.marks)).join('')+(list.length>shown?`<button type="button" class="more" id="more">${t('more')} (${list.length-shown} ${t('left')})</button>`:''):`<p class="msg">${t('none')}</p>`;
 }
 
