@@ -50,6 +50,7 @@ h2{font:700 clamp(22px,3.5vw,30px)/1.1 "Space Grotesk",sans-serif;margin:26px 0 
 .rh button{min-height:36px;font-size:14px;padding:0 12px;border-width:1.5px}
 .strip{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
 .strip .o{flex:0 0 200px;scroll-snap-align:start}
+.soon{align-self:flex-start;background:var(--blue);color:#fff;font:700 14px Inter,sans-serif;padding:2px 8px;border-radius:6px}
 .badge{align-self:flex-start;background:#ffd400;color:#0b0f1c;font:700 14px Inter,sans-serif;padding:2px 8px;border-radius:6px}
 .sw{position:relative;flex:1 1 220px;display:flex}
 .sw input{flex:1}
@@ -85,8 +86,8 @@ const STORES=['Netto','føtex','Bilka','REMA 1000','Lidl','365discount','SuperBr
 const STEP=120;
 // UI text only; offer names/descriptions come from the stores in Danish.
 const T={
- da:{title:'Tilbud i dag',go:'Søg',ph:'Søg fx kaffe, smør, kylling',sort:'Sortér',unit:'Pris pr. kg/l',price:'Pris',save:'Største rabat',end:'Slutter snart',offers:'tilbud',stale:h=>`Bemærk: tilbuddene blev sidst opdateret for ${h} timer siden og kan være forældede.`,upd:'opdateret',more:'Vis flere',left:'tilbage',none:'Ingen tilbud fundet.',err:'Kunne ikke hente tilbud',loc:'da-DK',switch:'EN',rel:'Bedste match',fixed:x=>`Viser resultater for <b>${x}</b>`,partial:'Ingen tilbud matcher alle ordene – viser de nærmeste.',yours:'Dine varer – billigst lige nu',staples:'Populære basisvarer – billigst lige nu',hint:'Søg efter de varer du køber – siden husker dem og viser de bedste tilbud her.',disc:'Største rabatter på mad og drikke',all:'Alle tilbud',seeall:'Se alle',forget:'Glem',off:'rabat',only:'Kun',some:'Kun udvalgte butikker'},
- en:{title:'Offers today',go:'Search',ph:'Search e.g. coffee, butter, chicken',sort:'Sort',unit:'Price per kg/l',price:'Price',save:'Biggest discount',end:'Ending soon',offers:'offers',stale:h=>`Note: offers were last updated ${h} hours ago and may be out of date.`,upd:'updated',more:'Show more',left:'left',none:'No offers found.',err:'Could not load offers',loc:'en-GB',switch:'DA',rel:'Best match',fixed:x=>`Showing results for <b>${x}</b>`,partial:'No offers match every word – showing the closest.',yours:'Your items – cheapest right now',staples:'Popular staples – cheapest right now',hint:'Search for what you buy – the page remembers it and shows the best deals here.',disc:'Biggest discounts on food & drink',all:'All offers',seeall:'See all',forget:'Forget',off:'off',only:'Only',some:'Selected stores only'}};
+ da:{title:'Tilbud i dag',go:'Søg',ph:'Søg fx kaffe, smør, kylling',sort:'Sortér',unit:'Pris pr. kg/l',price:'Pris',save:'Største rabat',end:'Slutter snart',offers:'tilbud',stale:h=>`Bemærk: tilbuddene blev sidst opdateret for ${h} timer siden og kan være forældede.`,upd:'opdateret',more:'Vis flere',left:'tilbage',none:'Ingen tilbud fundet.',err:'Kunne ikke hente tilbud',loc:'da-DK',switch:'EN',rel:'Bedste match',fixed:x=>`Viser resultater for <b>${x}</b>`,partial:'Ingen tilbud matcher alle ordene – viser de nærmeste.',yours:'Dine varer – billigst lige nu',staples:'Populære basisvarer – billigst lige nu',hint:'Søg efter de varer du køber – siden husker dem og viser de bedste tilbud her.',disc:'Største rabatter på mad og drikke',all:'Alle tilbud',seeall:'Se alle',forget:'Glem',off:'rabat',only:'Kun',some:'Kun udvalgte butikker',starts:'Starter'},
+ en:{title:'Offers today',go:'Search',ph:'Search e.g. coffee, butter, chicken',sort:'Sort',unit:'Price per kg/l',price:'Price',save:'Biggest discount',end:'Ending soon',offers:'offers',stale:h=>`Note: offers were last updated ${h} hours ago and may be out of date.`,upd:'updated',more:'Show more',left:'left',none:'No offers found.',err:'Could not load offers',loc:'en-GB',switch:'DA',rel:'Best match',fixed:x=>`Showing results for <b>${x}</b>`,partial:'No offers match every word – showing the closest.',yours:'Your items – cheapest right now',staples:'Popular staples – cheapest right now',hint:'Search for what you buy – the page remembers it and shows the best deals here.',disc:'Biggest discounts on food & drink',all:'All offers',seeall:'See all',forget:'Forget',off:'off',only:'Only',some:'Selected stores only',starts:'Starts'}};
 const STAPLES={da:['mælk','smør','æg','kaffe','brød','chokolade','cola','øl'],en:['milk','butter','eggs','coffee','bread','chocolate','cola','beer']};
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -111,6 +112,7 @@ const find=q=>Search.run(q,shown_());
 const matches=q=>{const r=find(q);return r.partial?[]:r.list};
 const card=(o,badge,marks)=>`<article class="o">
 ${o.img?`<img src="${esc(o.img)}" alt="" loading="lazy">`:''}${badge?`<span class="badge">${badge}</span>`:''}
+${new Date(o.from)>Date.now()?`<span class="soon">${t('starts')} ${esc(new Date(o.from).toLocaleDateString(t('loc'),{day:'numeric',month:'short'}))}</span>`:''}
 <span class="st">${esc(o.s)}</span><h3>${marks?Search.highlight(o.h,marks):esc(o.h)}</h3><p class="d">${esc(o.d)}</p>
 ${o.a?`<span class="t" title="${esc(o.a.join(' · '))}">${esc(where(o.a))}</span>`:''}
 <div class="p">${kr(o.p)} kr${o.pp?`<s>${kr(o.pp)} kr</s>`:''}</div>
