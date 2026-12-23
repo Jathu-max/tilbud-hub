@@ -61,6 +61,22 @@ h2{font:700 clamp(22px,3.5vw,30px)/1.1 "Space Grotesk",sans-serif;margin:26px 0 
 mark{background:#ffd400;color:#0b0f1c;border-radius:2px;padding:0 1px}
 #note{margin:0 0 12px;font-size:15px}#note b{font-weight:700}
 .msg{grid-column:1/-1;padding:40px 0;text-align:center;color:var(--muted)}
+.now{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.now input{flex:none;width:20px;height:20px;min-height:0;margin:0;accent-color:var(--blue)}
+/* Phones: stores in one swipeable row, and compact cards with the picture on the left. */
+@media(max-width:600px){
+.chips{flex-wrap:nowrap;overflow-x:auto;margin:12px -16px 0;padding:0 16px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;min-height:44px}
+.bar #count{flex-basis:100%}
+#list{gap:8px}
+#list .o{display:block;position:relative;min-height:104px;padding:10px 12px 10px 106px}
+#list .o img{position:absolute;left:10px;top:10px;width:84px}
+#list .st,#list .o>.t{display:block}
+#list .soon,#list .badge{display:table;font-size:13px}
+#list .d{-webkit-line-clamp:1}
+#list .p{display:inline-block;font-size:22px;margin:5px 8px 2px 0}
+}
 </style>
 </head>
 <body>
@@ -75,6 +91,7 @@ mark{background:#ffd400;color:#0b0f1c;border-radius:2px;padding:0 1px}
 <h2 id="allh" data-t="all" hidden>Alle tilbud</h2>
 <p id="note" hidden></p>
 <div class="bar"><span id="count">Henter…</span>
+<label class="now"><input type="checkbox" id="now"> <span data-t="now">Kan købes nu</span></label>
 <label><span data-t="sort">Sortér</span> <select id="sort"><option value="rel" data-t="rel">Bedste match</option><option value="unit" data-t="unit">Pris pr. kg/l</option><option value="price" data-t="price">Pris</option><option value="save" data-t="save">Største rabat</option><option value="end" data-t="end">Slutter snart</option></select></label></div>
 <div id="list"></div>
 </main>
@@ -86,14 +103,14 @@ const STORES=['Netto','føtex','Bilka','REMA 1000','Lidl','365discount','SuperBr
 const STEP=120;
 // UI text only; offer names/descriptions come from the stores in Danish.
 const T={
- da:{title:'Tilbud i dag',go:'Søg',ph:'Søg fx kaffe, smør, kylling',sort:'Sortér',unit:'Pris pr. kg/l',price:'Pris',save:'Største rabat',end:'Slutter snart',offers:'tilbud',stale:h=>`Bemærk: tilbuddene blev sidst opdateret for ${h} timer siden og kan være forældede.`,upd:'opdateret',more:'Vis flere',left:'tilbage',none:'Ingen tilbud fundet.',err:'Kunne ikke hente tilbud',loc:'da-DK',switch:'EN',rel:'Bedste match',fixed:x=>`Viser resultater for <b>${x}</b>`,partial:'Ingen tilbud matcher alle ordene – viser de nærmeste.',yours:'Dine varer – billigst lige nu',staples:'Populære basisvarer – billigst lige nu',hint:'Søg efter de varer du køber – siden husker dem og viser de bedste tilbud her.',disc:'Største rabatter på mad og drikke',all:'Alle tilbud',seeall:'Se alle',forget:'Glem',off:'rabat',only:'Kun',some:'Kun udvalgte butikker',starts:'Starter'},
- en:{title:'Offers today',go:'Search',ph:'Search e.g. coffee, butter, chicken',sort:'Sort',unit:'Price per kg/l',price:'Price',save:'Biggest discount',end:'Ending soon',offers:'offers',stale:h=>`Note: offers were last updated ${h} hours ago and may be out of date.`,upd:'updated',more:'Show more',left:'left',none:'No offers found.',err:'Could not load offers',loc:'en-GB',switch:'DA',rel:'Best match',fixed:x=>`Showing results for <b>${x}</b>`,partial:'No offers match every word – showing the closest.',yours:'Your items – cheapest right now',staples:'Popular staples – cheapest right now',hint:'Search for what you buy – the page remembers it and shows the best deals here.',disc:'Biggest discounts on food & drink',all:'All offers',seeall:'See all',forget:'Forget',off:'off',only:'Only',some:'Selected stores only',starts:'Starts'}};
+ da:{title:'Tilbud i dag',go:'Søg',ph:'Søg fx kaffe, smør, kylling',sort:'Sortér',unit:'Pris pr. kg/l',price:'Pris',save:'Største rabat',end:'Slutter snart',offers:'tilbud',stale:h=>`Bemærk: tilbuddene blev sidst opdateret for ${h} timer siden og kan være forældede.`,upd:'opdateret',more:'Vis flere',left:'tilbage',none:'Ingen tilbud fundet.',err:'Kunne ikke hente tilbud',loc:'da-DK',switch:'EN',rel:'Bedste match',fixed:x=>`Viser resultater for <b>${x}</b>`,partial:'Ingen tilbud matcher alle ordene – viser de nærmeste.',yours:'Dine varer – billigst lige nu',staples:'Populære basisvarer – billigst lige nu',hint:'Søg efter de varer du køber – siden husker dem og viser de bedste tilbud her.',disc:'Største rabatter på mad og drikke',all:'Alle tilbud',seeall:'Se alle',forget:'Glem',off:'rabat',only:'Kun',some:'Kun udvalgte butikker',starts:'Starter',now:'Kan købes nu',one:'tilbud',later:'starter senere'},
+ en:{title:'Offers today',go:'Search',ph:'Search e.g. coffee, butter, chicken',sort:'Sort',unit:'Price per kg/l',price:'Price',save:'Biggest discount',end:'Ending soon',offers:'offers',stale:h=>`Note: offers were last updated ${h} hours ago and may be out of date.`,upd:'updated',more:'Show more',left:'left',none:'No offers found.',err:'Could not load offers',loc:'en-GB',switch:'DA',rel:'Best match',fixed:x=>`Showing results for <b>${x}</b>`,partial:'No offers match every word – showing the closest.',yours:'Your items – cheapest right now',staples:'Popular staples – cheapest right now',hint:'Search for what you buy – the page remembers it and shows the best deals here.',disc:'Biggest discounts on food & drink',all:'All offers',seeall:'See all',forget:'Forget',off:'off',only:'Only',some:'Selected stores only',starts:'Starts',now:'Available now',one:'offer',later:'start later'}};
 const STAPLES={da:['mælk','smør','æg','kaffe','brød','chokolade','cola','øl'],en:['milk','butter','eggs','coffee','bread','chocolate','cola','beer']};
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 let lang=store.get('tilbud-lang',/^da/i.test(navigator.language)?'da':'en'),off=new Set(store.get('tilbud-off',[])),rows=[],shown=STEP,updated='';
-$('sort').value=store.get('tilbud-sort','rel');
+$('sort').value=store.get('tilbud-sort','rel');$('now').checked=store.get('tilbud-now',true); // on by default: people check this on the way to the shop
 
 const drawChips=()=>$('stores').innerHTML=STORES.map(n=>`<button type="button" data-n="${esc(n)}" aria-pressed="${!off.has(n)}">${esc(n)}</button>`).join('');
 const t=k=>T[lang][k];
@@ -110,7 +127,7 @@ let mem=store.get('tilbud-mem',{}),lastRec='',recT;
 const remember=q=>{q=norm(q.trim());if(q.length<2||q===lastRec)return;lastRec=q;const m=mem[q]||{n:0};mem[q]={n:m.n+1,last:Date.now()};store.set('tilbud-mem',mem)};
 const topItems=()=>Object.entries(mem).sort((a,b)=>b[1].n-a[1].n||b[1].last-a[1].last).map(e=>e[0]).slice(0,8);
 const shown_=()=>rows.filter(o=>!off.has(o.s)&&new Date(o.till)>Date.now());
-const find=q=>Search.run(q,shown_());
+const find=q=>Search.run(q,shown_().filter(o=>!$('now').checked||new Date(o.from)<=Date.now()));
 const matches=q=>{const r=find(q);return r.partial?[]:r.list};
 const card=(o,badge,marks)=>`<article class="o">
 ${o.img?`<img src="${esc(o.img)}" alt="" loading="lazy">`:''}${badge?`<span class="badge">${badge}</span>`:''}
@@ -128,18 +145,18 @@ function renderHome(){
     const r=o=>(o._title?0:1e6)+(o.uu===main&&o.u!=null?o.u:1e5);return m.sort((a,b)=>r(a)-r(b)||a.p-b.p)};
   const pct=o=>(o.pp-o.p)/o.pp;
   const disc=rows.filter(o=>!off.has(o.s)&&live(o)&&o.u!=null&&o.pp>o.p).sort((a,b)=>pct(b)-pct(a)).slice(0,12);
-  $('home').innerHTML=`<h2>${t(mine.length?'yours':'staples')}</h2>${mine.length?'':`<p>${t('hint')}</p>`}`+items.map(q=>{const b=best(q);return `<div class="row"><div class="rh"><h3>${esc(q)}</h3><span>${b.length} ${t('offers')}</span><button type="button" data-q="${esc(q)}">${t('seeall')}</button>${mine.includes(q)?`<button type="button" data-del="${esc(q)}" aria-label="${t('forget')} ${esc(q)}">${t('forget')}</button>`:''}</div>${b.length?`<div class="strip">${b.slice(0,6).map(o=>card(o)).join('')}</div>`:`<p class="d">${t('none')}</p>`}</div>`}).join('')+
+  $('home').innerHTML=`<h2>${t(mine.length?'yours':'staples')}</h2>${mine.length?'':`<p>${t('hint')}</p>`}`+items.map(q=>{const b=best(q);return `<div class="row"><div class="rh"><h3>${esc(q)}</h3><span>${b.length} ${t(b.length===1?'one':'offers')}</span><button type="button" data-q="${esc(q)}">${t('seeall')}</button>${mine.includes(q)?`<button type="button" data-del="${esc(q)}" aria-label="${t('forget')} ${esc(q)}">${t('forget')}</button>`:''}</div>${b.length?`<div class="strip">${b.slice(0,6).map(o=>card(o)).join('')}</div>`:`<p class="d">${t('none')}</p>`}</div>`}).join('')+
   (disc.length?`<h2>${t('disc')}</h2><div class="strip">${disc.map(o=>card(o,`-${Math.round(pct(o)*100)}% ${t('off')}`)).join('')}</div>`:'');
 }
 function render(){
-  const q=$('q').value.trim(),words=q?[q]:[],res=find(q),k=$('sort').value==='rel'&&!q?'unit':$('sort').value;
+  const q=$('q').value.trim(),words=q?[q]:[],later=$('now').checked?Search.run(q,shown_()).list.filter(o=>new Date(o.from)>Date.now()).length:0,res=find(q),k=$('sort').value==='rel'&&!q?'unit':$('sort').value;
   const by={unit:o=>o.u??1e9,price:o=>o.p,save:o=>-((o.pp||o.p)-o.p),end:o=>+new Date(o.till)};
   const list=k==='rel'?res.list:res.list.sort((a,b)=>by[k](a)-by[k](b));
   $('note').hidden=!(res.fixed||res.partial);$('note').innerHTML=res.fixed?T[lang].fixed(esc(res.fixed))+(res.partial?' · '+t('partial'):''):res.partial?t('partial'):'';
   $('home').hidden=$('allh').hidden=!!words.length;if(!words.length)renderHome();
   const age=updated?(Date.now()-new Date(updated))/36e5|0:0; // data is refreshed every 6h, so >26h means updates have stopped
   $('stale').hidden=age<=26;$('stale').textContent=age>26?T[lang].stale(age):'';
-  $('count').textContent=`${list.length} ${t('offers')} · ${t('upd')} ${updated?new Date(updated).toLocaleString(t('loc'),{timeZone:TZ,weekday:'short',hour:'2-digit',minute:'2-digit'}):''}`;
+  $('count').textContent=`${list.length} ${t(list.length===1?'one':'offers')}${later?` · ${later} ${t('later')}`:''} · ${t('upd')} ${updated?new Date(updated).toLocaleString(t('loc'),{timeZone:TZ,weekday:'short',hour:'2-digit',minute:'2-digit'}):''}`;
   $('list').innerHTML=list.length?list.slice(0,shown).map(o=>card(o,'',q&&res.marks)).join('')+(list.length>shown?`<button type="button" class="more" id="more">${t('more')} (${list.length-shown} ${t('left')})</button>`:''):`<p class="msg">${t('none')}</p>`;
 }
 
@@ -180,6 +197,7 @@ $('q').addEventListener('input',()=>{clearTimeout(recT);recT=setTimeout(()=>sear
 $('home').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.q){pick(b.dataset.q);scrollTo(0,0)}
   if(b.dataset.del){delete mem[b.dataset.del];store.set('tilbud-mem',mem);lastRec='';render()}});
+$('now').addEventListener('change',()=>{store.set('tilbud-now',$('now').checked);again()});
 $('sort').addEventListener('change',()=>{store.set('tilbud-sort',$('sort').value);again()});
 $('stores').addEventListener('click',e=>{const n=e.target.dataset?.n;if(!n)return;off.has(n)?off.delete(n):off.add(n);store.set('tilbud-off',[...off]);drawChips();again()});
 $('list').addEventListener('click',e=>{if(e.target.id==='more'){shown+=STEP;render()}});
