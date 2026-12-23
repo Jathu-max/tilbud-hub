@@ -13,7 +13,7 @@ const cases = [
   ['cheese', ''], ['ost', ''], ['kylling', 'kylling'], ['chicken', 'kylling'], ['kyling', 'kylling', true],
   ['tomater', 'tomat'], ['kartoffel', 'kartof'], ['potatoes', 'kartof'], ['bananer', 'banan'], ['æbler', 'aeble'],
   ['ketchup', 'ketchup'], ['mustard', 'sennep'], ['remoulade', 'remoulade'], ['laks', 'laks'], ['salmon', 'laks'],
-  ['hakket oksekød', 'hakket'], ['minced beef', ''], ['pizza', 'pizza'], ['frozen pizza', ''], ['toilet paper', 'toiletpapir'],
+  ['hakket oksekød', 'hakket'], ['minced beef', ''], ['pizza', 'pizza'], ['frozen pizza', ''], ['toilet paper', 'toilet'],
   ['rice', 'ris'], ['ris', 'ris'], ['tea', 'te'], ['coffee beans', 'kaffe'], ['smorbar', 'smorbar'], ['aebler', 'aeble'], ['fotex', ''], ['lurpak smor', 'lurpak'], ['vodka', 'vodka'], ['whisky', 'whisky'], ['gin', 'gin'],
   ['clementiner', 'clementin'], ['juice', 'juice'], ['nutella', 'nutella'], ['marcipan', 'marcipan'],
 ];

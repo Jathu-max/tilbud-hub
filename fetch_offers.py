@@ -1,15 +1,18 @@
 """Fetch every current offer from Danish supermarket chains into offers.js.
 
-Source: Tjek (eTilbudsavis) public API. Run daily by .github/workflows/update.yml.
+Source: Tjek (eTilbudsavis) public API. Run every 6 hours by .github/workflows/update.yml.
 Stdlib only, so the GitHub runner needs no installs.
 """
 import json
+import re
 import sys
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 API = "https://squid-api.tjek.com/v2/offers"
+CATALOGS = "https://squid-api.tjek.com/v2/catalogs"
 STORES = {
     "9ba51": "Netto", "bdf5A": "føtex", "93f13": "Bilka", "11deC": "REMA 1000",
     "71c90": "Lidl", "DWZE1w": "365discount", "0b1e8": "SuperBrugsen", "c1edq": "Kvickly",
@@ -61,26 +64,67 @@ def slim(o, store):
     }
 
 
+def town(cat):
+    """Town of a local-store catalog ("Tarm Uge 52" -> "Tarm"), "" when it is local but unnamed, None when not local."""
+    m = re.fullmatch(r"(.*?)\s*Uge \d+", (cat.get("label") or "").strip())
+    return m.group(1) if m and cat.get("all_stores") is False else None
+
+
+def catalogs(sid):
+    """Every catalog of a chain, oldest first so running offers win over next week's repeats."""
+    cats = {c["id"]: c for c in get(f"{CATALOGS}?dealer_ids={sid}&limit=100")}
+    # The catalog list leaves some out (all of Løvbjerg's), but the chain's offers still point to them.
+    # Those offers are themselves a trimmed list, so use them only to find the catalogs.
+    for offset in range(0, 1000, PAGE):
+        batch = get(f"{API}?dealer_ids={sid}&limit={PAGE}&offset={offset}")
+        for cid in {o.get("catalog_id") for o in batch} - cats.keys() - {None}:
+            cats[cid] = get(f"{CATALOGS}/{cid}")
+        if len(batch) < PAGE:
+            break
+    return sorted(cats.values(), key=lambda c: c["run_from"])
+
+
+def fetch_store(sid, name, now):
+    kept, ids, towns = {}, set(), {}  # kept: chains repeat one offer per local store or catalog, so key on (heading, price, price per kg)
+    # The API refuses offset >= 1000, so page per catalog (each is well under that).
+    for cat in catalogs(sid):
+        place = town(cat)
+        if place is not None:
+            towns.setdefault(cat["run_from"], set()).add(place)
+        for offset in range(0, 1000, PAGE):
+            batch = get(f"{API}?catalog_ids={cat['id']}&limit={PAGE}&offset={offset}")
+            for o in batch:
+                till = datetime.fromisoformat(o["run_till"].replace("+0000", "+00:00"))
+                price = (o.get("pricing") or {}).get("price")
+                if price is None or till <= now or o["id"] in ids:
+                    continue
+                ids.add(o["id"])
+                key = ((o.get("heading") or "").strip().lower(), price, unit_price(o))
+                k = kept.setdefault(key, {"offer": slim(o, name), "week": cat["run_from"], "towns": set(), "everywhere": False})
+                if place is None:
+                    k["everywhere"] = True
+                elif k["week"] == cat["run_from"]:
+                    k["towns"].add(place)
+            if len(batch) < PAGE:
+                break
+    for k in kept.values():
+        # Only set when some local stores lack the offer; [] means local, but the store is unnamed.
+        if not k["everywhere"] and k["towns"] != towns.get(k["week"]):
+            k["offer"]["a"] = sorted(k["towns"] - {""})
+    return [k["offer"] for k in kept.values()]
+
+
 def main():
     now = datetime.now(timezone.utc)
     offers, counts = [], {}
-    for sid, name in STORES.items():
-        n, seen = 0, set()  # seen: offer ids and (heading, price, price per kg): chains repeat one offer per local store or catalog
-        # The API refuses offset >= 1000, so page per catalog (each is well under that).
-        for cat in get(f"{API.replace('offers', 'catalogs')}?dealer_ids={sid}&limit=100"):
-            for offset in range(0, 1000, PAGE):
-                batch = get(f"{API}?catalog_ids={cat['id']}&limit={PAGE}&offset={offset}")
-                for o in batch:
-                    till = datetime.fromisoformat(o["run_till"].replace("+0000", "+00:00"))
-                    key = ((o.get("heading") or "").strip().lower(), (o.get("pricing") or {}).get("price"), unit_price(o) if (o.get("pricing") or {}).get("price") is not None else None)
-                    if o["id"] not in seen and key not in seen and till > now and key[1] is not None:
-                        seen.update((o["id"], key))
-                        offers.append(slim(o, name))
-                        n += 1
-                if len(batch) < PAGE:
-                    break
-        counts[name] = n
-        print(f"{name}: {n}")
+    with ThreadPoolExecutor(4) as pool:  # a few stores at a time: quick, but gentle on the API
+        results = list(pool.map(lambda s: fetch_store(*s, now), STORES.items()))
+    for name, found in zip(STORES.values(), results):
+        offers += found
+        counts[name] = len(found)
+        print(f"{name}: {len(found)}")
+        if not found:
+            print(f"::warning::{name} returned 0 offers")  # shown on the GitHub run page
     # A near-empty result means the API broke: fail so yesterday's file stays live.
     if len(offers) < 200:
         sys.exit(f"Only {len(offers)} offers fetched, refusing to overwrite offers.js")
@@ -99,4 +143,6 @@ if __name__ == "__main__":
     assert unit_price({"pricing": {"price": 10}, "quantity": {}}) is None
     chips = {"pricing": {"price": 7}, "quantity": {"unit": {"si": {"symbol": "kg", "factor": 0.001}}, "size": {"from": 110, "to": 196}}}
     assert (unit_price(chips), unit_price(chips, "to")) == (63.64, 35.71)
+    assert town({"label": "Viborg, Overlund Uge 52", "all_stores": False}) == "Viborg, Overlund"
+    assert town({"label": "Uge 52", "all_stores": False}) == "" and town({"label": "Uge 52", "all_stores": True}) is None
     main()
